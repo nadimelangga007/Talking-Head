@@ -4,10 +4,10 @@ import { TalkingHeadComposition } from "./TalkingHeadComposition";
 import { TalkingHeadProps } from "./types";
 
 const initialProps: TalkingHeadProps = {
-  videoSrc: "raw-talking-head.mp4",
+  videoSrc: "video.mp4",
   fps: 30,
   speakerSegments: [
-    { startSec: 0, endSec: 20, scale: 1.15, translateX: 0, translateY: 0 },
+    { startSec: 0, endSec: 33, scale: 1.15, translateX: 0, translateY: 0 },
   ],
   brolls: [],
   icons: [],
@@ -20,7 +20,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="TalkingHead"
         component={TalkingHeadComposition}
-        durationInFrames={600} // sesuaikan: durasi video (detik) x 30
+        durationInFrames={990} // 33 detik * 30 fps
         fps={30}
         width={1080}
         height={1920}
@@ -29,4 +29,3 @@ export const RemotionRoot: React.FC = () => {
     </>
   );
 };
-
