@@ -4,7 +4,7 @@ import { TalkingHeadComposition } from "./TalkingHeadComposition";
 import { TalkingHeadProps } from "./types";
 
 const initialProps: TalkingHeadProps = {
-  videoSrc: "video.mp4",
+  videoSrc: "video1.mp4",
   fps: 30,
   speakerSegments: [
     { startSec: 0, endSec: 9.5, scale: 1.06, translateX: 0, translateY: 0 },
@@ -120,7 +120,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="TalkingHead"
         component={TalkingHeadComposition}
-        durationInFrames={995}
+        durationInFrames={890}
         fps={30}
         width={1080}
         height={1920}
