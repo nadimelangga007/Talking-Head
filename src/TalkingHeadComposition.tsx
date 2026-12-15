@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   AbsoluteFill,
-  OffthreadBuffer,
-  continueRender,
-  delayRender,
+  OffthreadVideo,
   interpolate,
   staticFile,
   useCurrentFrame,
@@ -25,35 +23,24 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
   const currentSec = frame / effectiveFps;
 
   const [externalSubtitles, setExternalSubtitles] = useState<SubtitleItem[]>([]);
-  const [renderHandle] = useState(() =>
-    delayRender("Load subtitles.json for TalkingHeadComposition")
-  );
 
   useEffect(() => {
     let active = true;
-
     fetch(staticFile("subtitles.json"))
-      .then((res) => {
-        if (!res.ok) return [];
-        return res.json();
-      })
+      .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
         if (active && Array.isArray(data)) {
           setExternalSubtitles(data);
         }
-        continueRender(renderHandle);
       })
       .catch(() => {
-        if (active) {
-          setExternalSubtitles([]);
-        }
-        continueRender(renderHandle);
+        if (active) setExternalSubtitles([]);
       });
 
     return () => {
       active = false;
     };
-  }, [renderHandle]);
+  }, []);
 
   const safeExternal = Array.isArray(externalSubtitles) ? externalSubtitles : [];
   const safePropsSubtitles = Array.isArray(subtitles) ? subtitles : [];
@@ -121,7 +108,7 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
           transformOrigin: "center center",
         }}
       >
-        <OffthreadBuffer
+        <OffthreadVideo
           src={resolvedVideoSrc}
           style={{
             width: "100%",
