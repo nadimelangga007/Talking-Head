@@ -1,6 +1,7 @@
 import React from "react";
 import {
   AbsoluteFill,
+  interpolate,
   OffthreadVideo,
   staticFile,
   useCurrentFrame,
@@ -22,13 +23,48 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
   const { fps } = useVideoConfig();
   const currentSec = frame / fps;
 
-  const activeSeg = speakerSegments.find(
+  const activeIndex = speakerSegments.findIndex(
     (s) => currentSec >= s.startSec && currentSec <= s.endSec
   );
 
-  const scale = activeSeg?.scale ?? 1.15;
-  const tx = activeSeg?.translateX ?? 0;
-  const ty = activeSeg?.translateY ?? 0;
+  const activeSeg =
+    activeIndex >= 0
+      ? speakerSegments[activeIndex]
+      : speakerSegments[speakerSegments.length - 1];
+
+  const prevSeg = activeIndex > 0 ? speakerSegments[activeIndex - 1] : activeSeg;
+
+  const targetScale = activeSeg?.scale ?? 1.12;
+  const targetTx = activeSeg?.translateX ?? 0;
+  const targetTy = activeSeg?.translateY ?? 0;
+
+  const prevScale = prevSeg?.scale ?? targetScale;
+  const prevTx = prevSeg?.translateX ?? targetTx;
+  const prevTy = prevSeg?.translateY ?? targetTy;
+
+  const segStartFrame = activeSeg ? Math.round(activeSeg.startSec * fps) : 0;
+  const blendFrames = 8;
+
+  const scale = interpolate(
+    frame,
+    [segStartFrame, segStartFrame + blendFrames],
+    [prevScale, targetScale],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  );
+
+  const tx = interpolate(
+    frame,
+    [segStartFrame, segStartFrame + blendFrames],
+    [prevTx, targetTx],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  );
+
+  const ty = interpolate(
+    frame,
+    [segStartFrame, segStartFrame + blendFrames],
+    [prevTy, targetTy],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  );
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000" }}>
@@ -54,4 +90,3 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
     </AbsoluteFill>
   );
 };
-
