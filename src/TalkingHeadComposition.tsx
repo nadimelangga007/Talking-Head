@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import {
   AbsoluteFill,
   OffthreadVideo,
@@ -7,7 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { SubtitleItem, TalkingHeadProps } from "./types";
+import { TalkingHeadProps } from "./types";
 
 export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
   videoSrc,
@@ -15,37 +15,11 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
   speakerSegments = [],
   brolls = [],
   icons = [],
-  subtitles = [],
 }) => {
   const frame = useCurrentFrame();
   const { fps: configFps } = useVideoConfig();
   const effectiveFps = configFps || fps || 30;
   const currentSec = frame / effectiveFps;
-
-  const [externalSubtitles, setExternalSubtitles] = useState<SubtitleItem[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    fetch(staticFile("subtitles.json"))
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        if (active && Array.isArray(data)) {
-          setExternalSubtitles(data);
-        }
-      })
-      .catch(() => {
-        if (active) setExternalSubtitles([]);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const safeExternal = Array.isArray(externalSubtitles) ? externalSubtitles : [];
-  const safePropsSubtitles = Array.isArray(subtitles) ? subtitles : [];
-  const activeSubtitles =
-    safeExternal.length > 0 ? safeExternal : safePropsSubtitles;
 
   const safeSegments = Array.isArray(speakerSegments) ? speakerSegments : [];
   const activeSegment =
@@ -58,11 +32,16 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
         currentSec <= seg.endSec
     ) || null;
 
-  const scale = typeof activeSegment?.scale === "number" ? activeSegment.scale : 1;
+  const scale =
+    typeof activeSegment?.scale === "number" ? activeSegment.scale : 1;
   const translateX =
-    typeof activeSegment?.translateX === "number" ? activeSegment.translateX : 0;
+    typeof activeSegment?.translateX === "number"
+      ? activeSegment.translateX
+      : 0;
   const translateY =
-    typeof activeSegment?.translateY === "number" ? activeSegment.translateY : 0;
+    typeof activeSegment?.translateY === "number"
+      ? activeSegment.translateY
+      : 0;
 
   const safeBrolls = Array.isArray(brolls) ? brolls : [];
   const activeBrolls = safeBrolls.filter(
@@ -83,16 +62,6 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
       currentSec >= item.startSec &&
       currentSec <= item.endSec
   );
-
-  const activeSubtitle =
-    activeSubtitles.find(
-      (sub) =>
-        sub &&
-        typeof sub.startSec === "number" &&
-        typeof sub.endSec === "number" &&
-        currentSec >= sub.startSec &&
-        currentSec <= sub.endSec
-    ) || null;
 
   const resolvedVideoSrc =
     typeof videoSrc === "string" &&
@@ -123,7 +92,10 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
           currentSec,
           [
             broll.startSec,
-            Math.max(broll.startSec + 0.05, Math.min(broll.endSec, broll.startSec + 0.25)),
+            Math.max(
+              broll.startSec + 0.05,
+              Math.min(broll.endSec, broll.startSec + 0.25)
+            ),
           ],
           [0, 1],
           { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
@@ -184,7 +156,10 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
           currentSec,
           [
             icon.startSec,
-            Math.max(icon.startSec + 0.05, Math.min(icon.endSec, icon.startSec + 0.2)),
+            Math.max(
+              icon.startSec + 0.05,
+              Math.min(icon.endSec, icon.startSec + 0.2)
+            ),
           ],
           [0.5, 1],
           { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
@@ -212,32 +187,6 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
           </div>
         );
       })}
-
-      {activeSubtitle && activeSubtitle.text != null && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: 220,
-            left: 60,
-            right: 60,
-            textAlign: "center",
-            padding: "16px 24px",
-            borderRadius: 16,
-            backgroundColor: "rgba(0, 0, 0, 0.72)",
-          }}
-        >
-          <span
-            style={{
-              fontSize: 42,
-              fontWeight: 800,
-              lineHeight: 1.25,
-              color: "#FFFFFF",
-            }}
-          >
-            {String(activeSubtitle.text)}
-          </span>
-        </div>
-      )}
     </AbsoluteFill>
   );
 };
