@@ -13,10 +13,11 @@ export interface BrollItem {
   startSec: number;
   endSec: number;
   kind: "video" | "image" | "statCard";
-  src?: string; // nama file di public/, misal "broll-1.mp4"
+  src?: string;
   title?: string;
   statValue?: string;
   caption?: string;
+  accentColor?: string;
   fullScreen?: boolean;
 }
 
@@ -26,9 +27,10 @@ export interface IconOverlayItem {
   endSec: number;
   iconName: "bolt" | "chart" | "check" | "spark";
   animation: IconAnimationType;
-  x: number; // px (0 - 1080)
-  y: number; // px (0 - 1920)
+  x: number;
+  y: number;
   size?: number;
+  label?: string;
 }
 
 export interface SpeakerSegment {
@@ -47,4 +49,3 @@ export interface TalkingHeadProps {
   icons: IconOverlayItem[];
   subtitles: SubtitleItem[];
 }
-
