@@ -20,6 +20,14 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+        
+      - name: Install ffmpeg and Whisper for auto subtitles
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y ffmpeg python3-pip
+          pip install --break-system-packages -q openai-whisper || pip install -q openai-whisper
+
+      - name: Generate subtitles from video audio
+        run: node scripts/generate-subtitles.mjs
 
       - name: Render video with Remotion
         run: npx remotion render src/index.ts TalkingHead out/talking-head.mp4
