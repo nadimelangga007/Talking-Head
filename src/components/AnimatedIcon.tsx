@@ -56,7 +56,7 @@ export const AnimatedIcon: React.FC<{ items: IconOverlayItem[] }> = ({
 
         return (
           <Sequence key={item.id} from={from} durationInFrames={duration}>
-            <IconInner item={item} />
+            <IconInner item={item} durationInFrames={duration} />
           </Sequence>
         );
       })}
@@ -64,27 +64,45 @@ export const AnimatedIcon: React.FC<{ items: IconOverlayItem[] }> = ({
   );
 };
 
-const IconInner: React.FC<{ item: IconOverlayItem }> = ({ item }) => {
+const IconInner: React.FC<{
+  item: IconOverlayItem;
+  durationInFrames: number;
+}> = ({ item, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const size = item.size ?? 110;
+  const size = item.size ?? 116;
 
-  const popProgress = spring({
+  const enter = spring({
     frame,
     fps,
-    config: { damping: 12, stiffness: 180 },
+    config: { damping: 10, stiffness: 170 },
   });
 
-  let scale = interpolate(popProgress, [0, 1], [0.2, 1]);
-  let translateY = 0;
+  const fadeOut = interpolate(
+    frame,
+    [Math.max(0, durationInFrames - 5), durationInFrames],
+    [1, 0],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  );
+
+  let scale = interpolate(enter, [0, 1], [0.3, 1]);
+  let translateY = interpolate(enter, [0, 1], [24, 0]);
+  let rotateDeg = interpolate(enter, [0, 1], [-14, 0]);
 
   if (item.animation === "slideUp") {
-    translateY = interpolate(popProgress, [0, 1], [60, 0]);
-    scale = 1;
+    translateY = interpolate(enter, [0, 1], [80, 0]);
+    scale = interpolate(enter, [0, 1], [0.85, 1]);
+    rotateDeg = 0;
   } else if (item.animation === "bounce") {
-    translateY = -Math.abs(Math.sin((frame / fps) * Math.PI * 3)) * 24;
+    translateY =
+      interpolate(enter, [0, 1], [40, 0]) -
+      Math.abs(Math.sin((frame / fps) * Math.PI * 3.5)) * 28;
+    rotateDeg = Math.sin((frame / fps) * Math.PI * 3.5) * 10;
   } else if (item.animation === "pulse") {
-    scale = 1 + Math.sin((frame / fps) * Math.PI * 4) * 0.08;
+    scale =
+      interpolate(enter, [0, 1], [0.5, 1]) +
+      Math.sin((frame / fps) * Math.PI * 4) * 0.12;
+    rotateDeg = Math.sin((frame / fps) * Math.PI * 2) * 8;
   }
 
   return (
@@ -93,19 +111,48 @@ const IconInner: React.FC<{ item: IconOverlayItem }> = ({ item }) => {
         position: "absolute",
         left: item.x - size / 2,
         top: item.y - size / 2,
-        width: size + 36,
-        height: size + 36,
-        borderRadius: 999,
-        backgroundColor: "rgba(15, 23, 42, 0.85)",
+        opacity: fadeOut,
         display: "flex",
+        flexDirection: "column",
         alignItems: "center",
-        justifyContent: "center",
-        transform: `translateY(${translateY}px) scale(${scale})`,
-        boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
+        gap: 10,
+        transform: `translateY(${translateY}px) scale(${scale}) rotate(${rotateDeg}deg)`,
+        pointerEvents: "none",
       }}
     >
-      <SvgGlyph name={item.iconName} size={size * 0.65} />
+      <div
+        style={{
+          width: size + 36,
+          height: size + 36,
+          borderRadius: 999,
+          backgroundColor: "rgba(15, 23, 42, 0.9)",
+          border: "2px solid rgba(255, 255, 255, 0.18)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          boxShadow: "0 16px 36px rgba(0, 0, 0, 0.45)",
+        }}
+      >
+        <SvgGlyph name={item.iconName} size={size * 0.65} />
+      </div>
+
+      {item.label && (
+        <div
+          style={{
+            backgroundColor: "rgba(15, 23, 42, 0.92)",
+            color: "#F8FAFC",
+            fontFamily: "sans-serif",
+            fontSize: 24,
+            fontWeight: 800,
+            padding: "6px 16px",
+            borderRadius: 999,
+            whiteSpace: "nowrap",
+            boxShadow: "0 8px 20px rgba(0, 0, 0, 0.35)",
+          }}
+        >
+          {item.label}
+        </div>
+      )}
     </div>
   );
 };
-
