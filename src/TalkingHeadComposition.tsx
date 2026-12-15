@@ -1,81 +1,100 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   AbsoluteFill,
+  OffthreadBuffer,
+  continueRender,
+  delayRender,
   interpolate,
-  OffthreadVideo,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { TalkingHeadProps } from "./types";
-import { BrollLayer } from "./components/BrollLayer";
-import { AnimatedIcon } from "./components/AnimatedIcon";
-import { Subtitle } from "./components/Subtitle";
+import { SubtitleItem, TalkingHeadProps } from "./types";
 
 export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
   videoSrc,
+  fps = 30,
   speakerSegments = [],
-  brolls,
-  icons,
-  subtitles,
+  brolls = [],
+  icons = [],
+  subtitles = [],
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const currentSec = frame / fps;
+  const { fps: configFps } = useVideoConfig();
+  const effectiveFps = configFps || fps || 30;
+  const currentSec = frame / effectiveFps;
 
-  const activeIndex = speakerSegments.findIndex(
-    (s) => currentSec >= s.startSec && currentSec <= s.endSec
+  const [externalSubtitles, setExternalSubtitles] = useState<SubtitleItem[]>([]);
+  const [renderHandle] = useState(() =>
+    delayRender("Load subtitles.json for TalkingHeadComposition")
   );
 
-  const activeSeg =
-    activeIndex >= 0
-      ? speakerSegments[activeIndex]
-      : speakerSegments[speakerSegments.length - 1];
+  useEffect(() => {
+    let active = true;
 
-  const prevSeg = activeIndex > 0 ? speakerSegments[activeIndex - 1] : activeSeg;
+    fetch(staticFile("subtitles.json"))
+      .then((res) => {
+        if (!res.ok) return [];
+        return res.json();
+      })
+      .then((data) => {
+        if (active && Array.isArray(data)) {
+          setExternalSubtitles(data);
+        }
+        continueRender(renderHandle);
+      })
+      .catch(() => {
+        if (active) {
+          setExternalSubtitles([]);
+        }
+        continueRender(renderHandle);
+      });
 
-  const targetScale = activeSeg?.scale ?? 1.12;
-  const targetTx = activeSeg?.translateX ?? 0;
-  const targetTy = activeSeg?.translateY ?? 0;
+    return () => {
+      active = false;
+    };
+  }, [renderHandle]);
 
-  const prevScale = prevSeg?.scale ?? targetScale;
-  const prevTx = prevSeg?.translateX ?? targetTx;
-  const prevTy = prevSeg?.translateY ?? targetTy;
+  const activeSubtitles =
+    externalSubtitles.length > 0 ? externalSubtitles : subtitles;
 
-  const segStartFrame = activeSeg ? Math.round(activeSeg.startSec * fps) : 0;
-  const blendFrames = 8;
+  const activeSegment =
+    speakerSegments.find(
+      (seg) => currentSec >= seg.startSec && currentSec <= seg.endSec
+    ) || null;
 
-  const scale = interpolate(
-    frame,
-    [segStartFrame, segStartFrame + blendFrames],
-    [prevScale, targetScale],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  const scale = activeSegment?.scale ?? 1;
+  const translateX = activeSegment?.translateX ?? 0;
+  const translateY = activeSegment?.translateY ?? 0;
+
+  const activeBrolls = brolls.filter(
+    (item) => currentSec >= item.startSec && currentSec <= item.endSec
   );
 
-  const tx = interpolate(
-    frame,
-    [segStartFrame, segStartFrame + blendFrames],
-    [prevTx, targetTx],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  const activeIcons = icons.filter(
+    (item) => currentSec >= item.startSec && currentSec <= item.endSec
   );
 
-  const ty = interpolate(
-    frame,
-    [segStartFrame, segStartFrame + blendFrames],
-    [prevTy, targetTy],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
-  );
+  const activeSubtitle =
+    activeSubtitles.find(
+      (sub) => currentSec >= sub.startSec && currentSec <= sub.endSec
+    ) || null;
+
+  const resolvedVideoSrc =
+    videoSrc.startsWith("http://") || videoSrc.startsWith("https://")
+      ? videoSrc
+      : staticFile(videoSrc);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#000000" }}>
+    <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
       <AbsoluteFill
         style={{
-          transform: `scale(${scale}) translate(${tx}px, ${ty}px)`,
+          transform: `scale(${scale}) translate3d(${translateX}px, ${translateY}px, 0)`,
           transformOrigin: "center center",
         }}
       >
-        <OffthreadVideo
-          src={staticFile(videoSrc)}
+        <OffthreadBuffer
+          src={resolvedVideoSrc}
           style={{
             width: "100%",
             height: "100%",
@@ -84,9 +103,118 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
         />
       </AbsoluteFill>
 
-      <BrollLayer items={brolls} />
-      <AnimatedIcon items={icons} />
-      <Subtitle items={subtitles} />
+      {activeBrolls.map((broll) => {
+        const opacity = interpolate(
+          currentSec,
+          [broll.startSec, Math.min(broll.endSec, broll.startSec + 0.25)],
+          [0, 1],
+          { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+        );
+
+        return (
+          <div
+            key={broll.id}
+            style={{
+              position: "absolute",
+              top: 160,
+              left: 64,
+              right: 64,
+              padding: "24px 28px",
+              borderRadius: 20,
+              backgroundColor: "rgba(15, 23, 42, 0.88)",
+              borderLeft: `8px solid ${broll.accentColor || "#38BDF8"}`,
+              color: "#FFFFFF",
+              opacity,
+            }}
+          >
+            {broll.title && (
+              <div
+                style={{
+                  fontSize: 22,
+                  fontWeight: 700,
+                  letterSpacing: 1.2,
+                  color: broll.accentColor || "#38BDF8",
+                  marginBottom: 6,
+                }}
+              >
+                {broll.title}
+              </div>
+            )}
+            {broll.statValue && (
+              <div
+                style={{
+                  fontSize: 44,
+                  fontWeight: 800,
+                  lineHeight: 1.1,
+                  marginBottom: 8,
+                }}
+              >
+                {broll.statValue}
+              </div>
+            )}
+            {broll.caption && (
+              <div style={{ fontSize: 26, color: "#E2E8F0" }}>
+                {broll.caption}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {activeIcons.map((icon) => {
+        const popScale = interpolate(
+          currentSec,
+          [icon.startSec, Math.min(icon.endSec, icon.startSec + 0.2)],
+          [0.5, 1],
+          { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+        );
+
+        return (
+          <div
+            key={icon.id}
+            style={{
+              position: "absolute",
+              left: icon.x ?? 540,
+              top: icon.y ?? 260,
+              transform: `translate(-50%, -50%) scale(${popScale})`,
+              padding: "12px 22px",
+              borderRadius: 999,
+              backgroundColor: "rgba(255, 255, 255, 0.92)",
+              color: "#0F172A",
+              fontSize: 26,
+              fontWeight: 800,
+            }}
+          >
+            {icon.label || icon.iconName}
+          </div>
+        );
+      })}
+
+      {activeSubtitle && (
+        <div
+          style={{
+            position: "absolute",
+            bottom: 220,
+            left: 60,
+            right: 60,
+            textAlign: "center",
+            padding: "16px 24px",
+            borderRadius: 16,
+            backgroundColor: "rgba(0, 0, 0, 0.72)",
+          }}
+        >
+          <span
+            style={{
+              fontSize: 42,
+              fontWeight: 800,
+              lineHeight: 1.25,
+              color: "#FFFFFF",
+            }}
+          >
+            {activeSubtitle.text}
+          </span>
+        </div>
+      )}
     </AbsoluteFill>
   );
 };
