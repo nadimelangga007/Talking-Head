@@ -55,35 +55,63 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
     };
   }, [renderHandle]);
 
+  const safeExternal = Array.isArray(externalSubtitles) ? externalSubtitles : [];
+  const safePropsSubtitles = Array.isArray(subtitles) ? subtitles : [];
   const activeSubtitles =
-    externalSubtitles.length > 0 ? externalSubtitles : subtitles;
+    safeExternal.length > 0 ? safeExternal : safePropsSubtitles;
 
+  const safeSegments = Array.isArray(speakerSegments) ? speakerSegments : [];
   const activeSegment =
-    speakerSegments.find(
-      (seg) => currentSec >= seg.startSec && currentSec <= seg.endSec
+    safeSegments.find(
+      (seg) =>
+        seg &&
+        typeof seg.startSec === "number" &&
+        typeof seg.endSec === "number" &&
+        currentSec >= seg.startSec &&
+        currentSec <= seg.endSec
     ) || null;
 
-  const scale = activeSegment?.scale ?? 1;
-  const translateX = activeSegment?.translateX ?? 0;
-  const translateY = activeSegment?.translateY ?? 0;
+  const scale = typeof activeSegment?.scale === "number" ? activeSegment.scale : 1;
+  const translateX =
+    typeof activeSegment?.translateX === "number" ? activeSegment.translateX : 0;
+  const translateY =
+    typeof activeSegment?.translateY === "number" ? activeSegment.translateY : 0;
 
-  const activeBrolls = brolls.filter(
-    (item) => currentSec >= item.startSec && currentSec <= item.endSec
+  const safeBrolls = Array.isArray(brolls) ? brolls : [];
+  const activeBrolls = safeBrolls.filter(
+    (item) =>
+      item &&
+      typeof item.startSec === "number" &&
+      typeof item.endSec === "number" &&
+      currentSec >= item.startSec &&
+      currentSec <= item.endSec
   );
 
-  const activeIcons = icons.filter(
-    (item) => currentSec >= item.startSec && currentSec <= item.endSec
+  const safeIcons = Array.isArray(icons) ? icons : [];
+  const activeIcons = safeIcons.filter(
+    (item) =>
+      item &&
+      typeof item.startSec === "number" &&
+      typeof item.endSec === "number" &&
+      currentSec >= item.startSec &&
+      currentSec <= item.endSec
   );
 
   const activeSubtitle =
     activeSubtitles.find(
-      (sub) => currentSec >= sub.startSec && currentSec <= sub.endSec
+      (sub) =>
+        sub &&
+        typeof sub.startSec === "number" &&
+        typeof sub.endSec === "number" &&
+        currentSec >= sub.startSec &&
+        currentSec <= sub.endSec
     ) || null;
 
   const resolvedVideoSrc =
-    videoSrc.startsWith("http://") || videoSrc.startsWith("https://")
+    typeof videoSrc === "string" &&
+    (videoSrc.startsWith("http://") || videoSrc.startsWith("https://"))
       ? videoSrc
-      : staticFile(videoSrc);
+      : staticFile(videoSrc || "video1.mp4");
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000", overflow: "hidden" }}>
@@ -103,17 +131,17 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
         />
       </AbsoluteFill>
 
-      {activeBrolls.map((broll) => {
+      {activeBrolls.map((broll, idx) => {
         const opacity = interpolate(
           currentSec,
-          [broll.startSec, Math.min(broll.endSec, broll.startSec + 0.25)],
+          [broll.startSec, Math.max(broll.startSec + 0.05, Math.min(broll.endSec, broll.startSec + 0.25))],
           [0, 1],
           { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
         );
 
         return (
           <div
-            key={broll.id}
+            key={broll.id || `broll-${idx}`}
             style={{
               position: "absolute",
               top: 160,
@@ -127,7 +155,7 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
               opacity,
             }}
           >
-            {broll.title && (
+            {broll.title != null && (
               <div
                 style={{
                   fontSize: 22,
@@ -137,10 +165,10 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
                   marginBottom: 6,
                 }}
               >
-                {broll.title}
+                {String(broll.title)}
               </div>
             )}
-            {broll.statValue && (
+            {broll.statValue != null && (
               <div
                 style={{
                   fontSize: 44,
@@ -149,33 +177,35 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
                   marginBottom: 8,
                 }}
               >
-                {broll.statValue}
+                {String(broll.statValue)}
               </div>
             )}
-            {broll.caption && (
+            {broll.caption != null && (
               <div style={{ fontSize: 26, color: "#E2E8F0" }}>
-                {broll.caption}
+                {String(broll.caption)}
               </div>
             )}
           </div>
         );
       })}
 
-      {activeIcons.map((icon) => {
+      {activeIcons.map((icon, idx) => {
         const popScale = interpolate(
           currentSec,
-          [icon.startSec, Math.min(icon.endSec, icon.startSec + 0.2)],
+          [icon.startSec, Math.max(icon.startSec + 0.05, Math.min(icon.endSec, icon.startSec + 0.2))],
           [0.5, 1],
           { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
         );
 
+        const iconText = icon.label ?? icon.iconName ?? "";
+
         return (
           <div
-            key={icon.id}
+            key={icon.id || `icon-${idx}`}
             style={{
               position: "absolute",
-              left: icon.x ?? 540,
-              top: icon.y ?? 260,
+              left: typeof icon.x === "number" ? icon.x : 540,
+              top: typeof icon.y === "number" ? icon.y : 260,
               transform: `translate(-50%, -50%) scale(${popScale})`,
               padding: "12px 22px",
               borderRadius: 999,
@@ -185,12 +215,12 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
               fontWeight: 800,
             }}
           >
-            {icon.label || icon.iconName}
+            {String(iconText)}
           </div>
         );
       })}
 
-      {activeSubtitle && (
+      {activeSubtitle && activeSubtitle.text != null && (
         <div
           style={{
             position: "absolute",
@@ -211,7 +241,7 @@ export const TalkingHeadComposition: React.FC<TalkingHeadProps> = ({
               color: "#FFFFFF",
             }}
           >
-            {activeSubtitle.text}
+            {String(activeSubtitle.text)}
           </span>
         </div>
       )}
